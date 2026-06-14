@@ -1,0 +1,15 @@
+# A local, no-captcha web search backend for Tamagotchi.
+#   docker compose -f searxng/docker-compose.yml up -d
+# Then SearXNG answers JSON at http://localhost:8899/search?q=...&format=json
+# (this is the default TAMA_SEARCH_URL).
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: tama-searxng
+    ports:
+      - "8899:8080"
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8899/
+    restart: unless-stopped

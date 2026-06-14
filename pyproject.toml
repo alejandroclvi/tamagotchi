@@ -1,0 +1,20 @@
+[project]
+name = "tamagotchi"
+version = "0.1.0"
+description = "A 2 GB local AI research hound. Sniffs out answers on the open web — fully local, no API key, no cloud. Ships with a public benchmark where the smallest model beats ones 3× its size."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11,<3.14"
+keywords = ["llm", "agent", "local", "ollama", "web-search", "small-language-models", "research", "benchmark"]
+dependencies = [
+    "playwright>=1.55.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "pyyaml>=6.0",
+]
+
+[project.urls]
+Homepage = "https://mclg.dev"
+
+[tool.uv]
+# Tamagotchi talks to Ollama and SearXNG over HTTP (stdlib urllib) — no client libraries needed.

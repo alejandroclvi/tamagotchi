@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>🦴 Tamagotchi — watch a 2GB model research the web</title>
+<style>
+  :root{ --ink:#10151c; --yarn:#e23b3b; --gold:#ffce3a; --card:#f4ecd8; --line:#9a8c6a;
+         --gray:#7f8a6b; --chromium:#5d7494; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; }
+  body{
+    font-family:"Inter",ui-sans-serif,system-ui,sans-serif; color:#e8e2d4; overflow:hidden;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, #2a2118 0%, transparent 60%),
+      repeating-linear-gradient(135deg,#1c160f,#1c160f 3px,#1a140e 3px,#1a140e 6px),
+      #161009;
+  }
+  body::before{ content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background-image:radial-gradient(rgba(255,220,150,.05) 1px, transparent 1px);
+    background-size:7px 7px; }
+  #stage{ position:relative; height:100%; display:flex; flex-direction:column; padding:22px 26px 8px; }
+
+  /* header / case file (unchanged styling) */
+  .case{ position:relative; z-index:3; margin:0 auto 12px; max-width:1400px; width:100%;
+    background:linear-gradient(#fbf4e2,#efe4c8); color:var(--ink); border-radius:12px;
+    padding:14px 22px; box-shadow:0 10px 30px rgba(0,0,0,.45); border:1px solid #d8c79a;
+    transform:rotate(-.25deg); }
+  .case .pin{ position:absolute; top:-9px; left:50%; transform:translateX(-50%);
+    width:18px; height:18px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ff8a8a,#b81c1c);
+    box-shadow:0 3px 6px rgba(0,0,0,.5); }
+  .case .lbl{ font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:#9a6b1e; font-weight:700; }
+  .case .q{ font-size:21px; font-weight:700; line-height:1.25; margin-top:2px; }
+  .chips{ margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
+  .chip{ font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px;
+    background:#10151c; color:#cfe; border:1px solid #2b3a4a; }
+  .chip.free{ background:#0e2b16; color:#9af0b4; border-color:#1f6b39; }
+
+  /* body split: center gray container + right card column */
+  .body{ flex:1; display:flex; gap:0; min-height:0; z-index:2; }
+
+  /* CENTER — the gray container, 100% x 100% of its column. flex:1 so it shrinks when the column opens. */
+  #center{ flex:1; min-width:0; position:relative; border-radius:14px; overflow:hidden;
+    background:var(--gray); box-shadow:inset 0 0 0 1px rgba(0,0,0,.22), 0 10px 26px rgba(0,0,0,.4); }
+
+  /* idle: the FIND search ui, perfectly centered as if the right column weren't there */
+  #findui{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:18px; transition:opacity .3s; }
+  .searchwrap{ display:flex; align-items:center; background:#fbf6e6; border:1px solid #d8c79a;
+    border-radius:999px; padding:6px 6px 6px 22px; box-shadow:0 12px 26px rgba(0,0,0,.45); min-width:min(620px,72%); }
+  .bonecursor{ cursor:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><text y="22" font-size="22">%F0%9F%A6%B4</text></svg>') 6 22, text; }
+  .searchwrap input{ flex:1; border:0; outline:0; background:transparent; color:#1c1a16;
+    font-size:19px; font-weight:600; caret-color:transparent; }
+  .searchwrap input::placeholder{ color:#9a9377; }
+  .searchwrap .go{ font-weight:800; font-size:16px; color:#fff; background:var(--yarn); border:0; border-radius:999px;
+    padding:13px 22px; box-shadow:0 6px 0 #9e342f,0 10px 18px rgba(0,0,0,.4); cursor:pointer; white-space:nowrap; }
+  .searchwrap .go:active{ transform:translateY(3px); box-shadow:0 3px 0 #9e342f; }
+  .hint{ font:600 13px/1.4 ui-monospace,Menlo,monospace; color:rgba(255,255,255,.62); }
+
+  /* active: the live Chromium page renders here (where the blue square was) */
+  #chromium{ position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity .35s;
+    background:var(--chromium); display:flex; flex-direction:column; }
+  #chromium .bar{ height:32px; background:#eef1f4; display:flex; align-items:center; gap:7px; padding:0 12px;
+    color:#3a4150; font:600 12px/1 ui-monospace,Menlo,monospace; flex:0 0 auto; transform-origin:top center; }
+  /* the browser bar gets "pasted on" like a sticky note when a session starts */
+  @keyframes paste{ 0%{ transform:translateY(-22px) rotate(-1.6deg) scale(1.03); opacity:0; }
+                    55%{ transform:translateY(3px) rotate(.5deg) scale(1); opacity:1; }
+                    100%{ transform:translateY(0) rotate(0) scale(1); opacity:1; } }
+  body.active #chromium .bar{ animation:paste .5s cubic-bezier(.2,1.25,.3,1) both;
+    box-shadow:0 6px 14px rgba(0,0,0,.28); }
+  #chromium .dot{ width:11px; height:11px; border-radius:50%; background:#cdd3da; }
+  #chromium .url{ margin-left:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #chromium .screen{ flex:1; position:relative; overflow:hidden; background:#33415a; }
+  #chromium .screen img{ width:100%; height:100%; object-fit:cover; object-position:top center; display:block; }
+  #chromium .noshot{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:rgba(255,255,255,.7); font:600 14px/1 ui-monospace,Menlo,monospace; }
+  body.active #findui{ opacity:0; pointer-events:none; }
+  body.active #chromium{ opacity:1; pointer-events:auto; }
+
+  /* RIGHT — scrollable, borderless, organization-only. Width animates 0 → open. */
+  #rightcol{ width:0; flex:0 0 0; overflow:hidden; opacity:0; transition:width .55s cubic-bezier(.5,0,.2,1),flex-basis .55s cubic-bezier(.5,0,.2,1),opacity .35s; }
+  body.active #rightcol{ width:392px; flex-basis:392px; opacity:1; padding-left:18px; }
+  #cards{ height:100%; overflow-y:auto; overflow-x:hidden; padding:6px 8px 90px; display:flex; flex-direction:column; gap:18px; }
+  #cards::-webkit-scrollbar{ width:8px; }
+  #cards::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.12); border-radius:8px; }
+
+  /* cards (same look, stacked vertically in the column) */
+  .card{ position:relative; width:100%; background:var(--card); color:var(--ink); border-radius:11px;
+    padding:14px 15px; box-shadow:0 9px 24px rgba(0,0,0,.45); border:1px solid #d8c79a; cursor:pointer;
+    transform:rotate(var(--tilt,0deg)) translateY(14px); opacity:0;
+    transition:transform .5s cubic-bezier(.2,1.3,.4,1),opacity .4s,box-shadow .2s; }
+  .card:hover{ box-shadow:0 9px 24px rgba(0,0,0,.45),0 0 0 2px rgba(160,122,42,.35); }
+  .card.show{ transform:rotate(var(--tilt,0deg)) translateY(0); opacity:1; }
+  /* expand-on-click: thought / action / links */
+  .card .a{ transition:max-height .25s; }
+  .card.expanded .a{ max-height:none; }
+  .card .detail{ display:none; margin-top:10px; border-top:1px dashed #c9b98c; padding-top:9px; }
+  .card.expanded .detail{ display:block; }
+  .card .drow{ font-size:11.5px; line-height:1.4; color:#5b5240; margin:0 0 6px; }
+  .card .drow b{ color:#7a5a18; letter-spacing:.06em; text-transform:uppercase; font-size:10px; }
+  .card a.link{ color:#1763c9; text-decoration:underline; font-weight:700; word-break:break-all; }
+  .card .src a{ color:#1763c9; text-decoration:none; }
+  .card .src a:hover{ text-decoration:underline; }
+  .card .more{ position:absolute; bottom:8px; right:11px; font-size:14px; color:#a07a2a; opacity:.6; transition:transform .2s; }
+  .card.expanded .more{ transform:rotate(180deg); }
+  /* the tool-call / reasoning trace inside an expanded card */
+  .card .trace{ margin-top:4px; border-left:2px solid #d8c79a; padding-left:9px; display:flex; flex-direction:column; gap:5px; }
+  .card .tcrow{ display:flex; gap:7px; align-items:flex-start; font-size:11.5px; line-height:1.35; color:#4a4533; }
+  .card .tcrow .tci{ flex:0 0 auto; width:16px; text-align:center; }
+  .card .pin{ position:absolute; top:-8px; left:22px; width:14px; height:14px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffd27a,#c9961f); box-shadow:0 3px 6px rgba(0,0,0,.5); }
+  .card .hopno{ font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:#a07a2a; font-weight:800; }
+  .card .q{ font-size:12.5px; color:#5b5240; line-height:1.3; margin:3px 0 8px; }
+  .card .a{ font-size:17px; font-weight:800; line-height:1.2; word-break:break-word; max-height:240px; overflow:hidden; }
+  .card .src{ display:flex; align-items:center; gap:6px; margin-top:9px; font-size:11px; color:#7a6f55; }
+  .card .src img{ width:14px; height:14px; border-radius:3px; }
+  .card.active{ box-shadow:0 0 0 2px rgba(226,59,59,.55),0 9px 24px rgba(0,0,0,.45); }
+  .card.active .a::after{ content:"🐕 sniffing…"; font-size:13px; color:#b8702a; font-weight:600; }
+  .card.miss{ filter:grayscale(.7) brightness(.95); }
+  .card.final{ background:linear-gradient(#fff7df,#ffe9a8); border-color:var(--gold); }
+  .card.final.show{ box-shadow:0 0 0 3px rgba(255,206,58,.5),0 0 36px rgba(255,206,58,.5),0 12px 30px rgba(0,0,0,.5); }
+  .card.final .bone{ position:absolute; top:-13px; right:12px; font-size:24px; transform:rotate(22deg); }
+  .card .by{ position:absolute; top:8px; right:11px; font-size:10px; color:#a07a2a; font-weight:800; }
+  .skv{ margin-top:9px; font-size:12px; font-weight:800; padding:4px 9px; border-radius:6px; display:inline-block; }
+  .skv.verified{ background:#0e2b16; color:#9af0b4; }
+  .skv.suspect{ background:#3a2a08; color:#ffd27a; }
+  .skv.checking{ background:#16202b; color:#a6d3e6; }
+  .skv.unchecked{ background:#241d12; color:#bca; }
+  .card .note{ font-size:11px; color:#7a6f55; margin-top:5px; line-height:1.3; }
+
+  /* the dog — sniffs each card as it's processed, trots to the next; sits by the answer */
+  #dog{ position:fixed; z-index:50; font-size:32px; pointer-events:none;
+    filter:drop-shadow(0 4px 5px rgba(0,0,0,.5)); transition:top .55s cubic-bezier(.5,1.25,.4,1),left .5s ease, opacity .3s;
+    top:-90px; left:-90px; opacity:0; }
+  #dog .think{ position:absolute; top:-18px; left:30px; white-space:nowrap; background:#fbf6e6; color:#1c1a16;
+    font:700 11px/1 ui-monospace,Menlo,monospace; padding:5px 9px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,.4); }
+  #dog.sniff{ animation:sniff .5s ease-in-out infinite; }
+  @keyframes sniff{ 0%,100%{ transform:translateY(0) rotate(0); } 50%{ transform:translateY(3px) rotate(-4deg); } }
+  #bonefly{ position:fixed; z-index:60; font-size:26px; opacity:0; pointer-events:none;
+    transition:top .55s cubic-bezier(.4,1.4,.5,1),left .55s ease,opacity .3s; }
+
+  /* footer ticker (unchanged) */
+  #ticker{ z-index:3; display:flex; justify-content:center; gap:18px; padding:9px; font-size:13px; color:#cdbf9b; }
+  #ticker b{ color:#ffe9a8; }
+  .hidden{ display:none !important; }
+
+  /* FIND bar (persistent quick-action, unchanged) */
+  #findbar{ position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:10; }
+  /* no duplicate Find: the bottom pill is hidden while idle (the centered search is the entry) */
+  body:not(.active) #findbar{ display:none; }
+  #findbtn{ background:var(--yarn); color:#fff; font-weight:800; font-size:15px; border:none; border-radius:999px;
+    padding:12px 24px; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.5); transition:filter .15s,transform .15s; }
+  #findbtn:hover{ filter:brightness(1.1); transform:translateY(-1px); }
+  #findform{ display:flex; gap:8px; align-items:center; background:#10151c; border:1px solid #58a6ff;
+    border-radius:999px; padding:6px 6px 6px 18px; box-shadow:0 8px 28px rgba(0,0,0,.6); }
+  #findinput{ width:360px; max-width:60vw; background:transparent; border:none; outline:none; color:#e8e2d4; font-size:15px; }
+  #findinput::placeholder{ color:#6f7b86; }
+  #findform button{ background:var(--yarn); color:#fff; font-weight:800; border:none; border-radius:999px;
+    padding:9px 18px; cursor:pointer; font-size:14px; }
+  #findtoast{ position:fixed; bottom:74px; left:50%; transform:translateX(-50%); z-index:11; display:none;
+    background:#0e2b16; color:#9af0b4; padding:8px 15px; border-radius:9px; font-size:13px; font-weight:600;
+    box-shadow:0 6px 18px rgba(0,0,0,.5); }
+
+  /* RACE THE GIANT — now a card at the top of the right column */
+  #giant{ background:linear-gradient(#3a3f46,#23272d); color:#dfe4ea; border-radius:12px; padding:14px;
+    border:1px solid #4b525b; box-shadow:0 12px 30px rgba(0,0,0,.55); }
+  #giant .who{ font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:#9fb0c2; font-weight:800; }
+  #giant .mdl{ font-size:16px; font-weight:800; margin-top:2px; }
+  #giant .tag{ font-size:11px; color:#c98; margin-top:3px; }
+  #giant .ga{ font-size:16px; font-weight:700; margin:10px 0 7px; line-height:1.25; min-height:40px; color:#fff; }
+  #giant .meta{ font-size:11px; color:#9aa7b3; display:flex; justify-content:space-between; }
+  #giant.thinking .ga::after{ content:"🤔 from memory…"; color:#b9c4cf; font-weight:600; font-size:14px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="case" id="case">
+    <span class="pin"></span>
+    <div class="lbl">🧠 The Case</div>
+    <div class="q" id="goal">—</div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="body">
+    <!-- CENTER: gray container (idle search ui  OR  live chromium render) -->
+    <div id="center">
+      <div id="findui">
+        <form class="searchwrap bonecursor" id="centerform">
+          <input id="centerinput" class="bonecursor" placeholder="give the dog something to fetch…" autocomplete="off"/>
+          <button class="go" type="submit">🔍 Find</button>
+        </form>
+        <div class="hint">type a question · press <b>Enter</b> · the 🦴 gets thrown and the dog chases it</div>
+      </div>
+      <div id="chromium">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url" id="chromeurl">—</span></div>
+        <div class="screen"><img id="shot" alt=""/><div class="noshot" id="noshot">▶ opening the page…</div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: scrollable, borderless card column (animates open from the side) -->
+    <div id="rightcol">
+      <div id="cards"></div>
+    </div>
+  </div>
+
+  <div id="ticker" class="hidden">
+    <span>⛓️ <b id="t-hops">0</b> hops</span>
+    <span>⏱️ <b id="t-time">0.0</b>s</span>
+    <span>💸 <b>0</b> API calls · <b>$0.00</b> billed</span>
+    <span id="t-model"></span>
+  </div>
+</div>
+
+<div id="dog">🐕<span class="think" id="think" style="display:none"></span></div>
+<div id="bonefly">🦴</div>
+
+<div id="findtoast"></div>
+<div id="findbar">
+  <button id="findbtn">🔍 Find</button>
+  <form id="findform" class="hidden">
+    <input id="findinput" placeholder="what should the dog find?" autocomplete="off"/>
+    <button type="submit">Fetch 🐾</button>
+  </form>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let lastSig = "";
+
+function chipHTML(chain){
+  return `<span class="chip">🧠 ${chain.model||'local'}</span>
+          <span class="chip">~2&nbsp;GB</span>
+          <span class="chip free">$0 · offline · no API key</span>`;
+}
+
+function hostOf(u){ try{ return new URL(u).hostname.replace('www.',''); }catch(e){ return ''; } }
+
+function nodeCard(kind, idx, data){
+  const tilt = ((idx*53)%7 - 3) * 0.5;
+  const el = document.createElement('div');
+  el.className = 'card ' + (kind==='final'?'final ':'') + (data.state||'');
+  el.style.setProperty('--tilt', tilt.toFixed(2)+'deg');
+  el.dataset.key = kind+idx;
+  el.dataset.state = data.state||'';
+  // clickable source line — navigate to the real found URL
+  const linkA = data.source ? `<a class="srclink" href="${data.source}" target="_blank" rel="noopener" title="${data.source}">${hostOf(data.source)||'open source ↗'}</a>` : '';
+  const src = data.source ? `<div class="src">${data.favicon?`<img src="${data.favicon}" onerror="this.style.display='none'"/>`:''}${linkA}</div>` : '';
+  const more = `<span class="more">⌄</span>`;
+  // expandable detail: the thought/action + the TOOL-CALL TRACE + full answer + the navigable link
+  function detail(rows){ return `<div class="detail">${rows.filter(Boolean).join('')}</div>`; }
+  function row(lbl,val){ return val ? `<div class="drow"><b>${lbl}</b><br>${val}</div>` : ''; }
+  const linkRow = data.source ? `<div class="drow"><b>Found at</b><br><a class="link" href="${data.source}" target="_blank" rel="noopener">${data.source}</a></div>` : '';
+  // the dog's actual tool calls + reasoning for this hop (search → opened → reformulated → gate? → fixed)
+  function traceRows(tr){
+    if(!tr || !tr.length) return '';
+    const items = tr.map(e=>`<div class="tcrow"><span class="tci">${e.icon||'·'}</span><span>${(e.text||'').replace(/</g,'&lt;')}</span></div>`).join('');
+    return `<div class="drow"><b>How the dog worked it</b></div><div class="trace">${items}</div>`;
+  }
+
+  if(kind==='final'){
+    const sk=data.skeptic; let stamp='';
+    if(sk){
+      const st = sk.state==='checking' ? 'checking' : (sk.verdict||'unchecked');
+      const label = {verified:'✓ Skeptic verified', suspect:'⚠️ Skeptic flagged this',
+                     checking:'🔍 Skeptic checking…', unchecked:'🔍 Skeptic: couldn’t verify'}[st]||'';
+      stamp = `<div class="skv ${st}">${label}</div>` +
+              (st==='suspect' && sk.note ? `<div class="note">${sk.note}</div>` : '');
+    }
+    el.innerHTML = `<span class="bone">🦴</span><div class="hopno">★ Answer</div>
+      <div class="a">${data.answer||'…'}</div>${src}${stamp}
+      ${detail([row('Answer', data.answer), linkRow, traceRows(data.trace), sk&&sk.note?row('Skeptic note', sk.note):''])}${more}`;
+  }else{
+    el.innerHTML = `<span class="pin"></span><div class="by">🐕 ${data.by||'Scout'}</div>
+      <div class="hopno">Hop ${data.i}</div>
+      <div class="q">${data.q||''}</div>
+      <div class="a">${data.state==='active'?'':(data.answer||(data.state==='miss'?'—':'…'))}</div>${src}
+      ${detail([row('Action / thought', data.q), row('What it found', data.answer||(data.state==='miss'?'— nothing here —':'…')), traceRows(data.trace), linkRow])}${more}`;
+  }
+  return el;
+}
+
+// ---- the dog: trot to a card and sniff ----
+const dog=$('#dog'), think=$('#think'), bonefly=$('#bonefly');
+function moveDogToEl(el, msg){
+  if(!el){ return; }
+  const r=el.getBoundingClientRect();
+  const rc=$('#rightcol').getBoundingClientRect();
+  dog.style.opacity=1;
+  // keep the web-app dog INSIDE the right column — never over the Chromium render
+  dog.style.left=Math.max(rc.left+2,(r.left-40))+'px';
+  dog.style.top=(r.top+6)+'px';
+  dog.classList.add('sniff');
+  think.style.display='block'; think.textContent=msg||'sniffing…';
+}
+function parkDog(){ dog.classList.remove('sniff'); }
+
+function placeDog(chain){
+  // sniff the active hop; if solved, sit by the final card.
+  const cards=[...document.querySelectorAll('#cards .card.show')];
+  if(!cards.length){ dog.style.opacity=0; return; }
+  const fin=document.querySelector('#cards .card.final.show');
+  if((chain.status==='done'||chain.status==='confirmed') && fin){
+    moveDogToEl(fin, 'found it! 🦴'); parkDog(); return;
+  }
+  const act=document.querySelector('#cards .card.active') || cards[cards.length-1];
+  moveDogToEl(act, 'sniffing…');
+}
+
+function throwBone(){
+  // fling the 🦴 from the center search into the right column
+  const ci=$('#centerinput').getBoundingClientRect();
+  bonefly.style.transition='none'; bonefly.style.left=(ci.right-40)+'px'; bonefly.style.top=ci.top+'px'; bonefly.style.opacity='1';
+  requestAnimationFrame(()=>{ bonefly.style.transition='';
+    const rc=$('#rightcol').getBoundingClientRect();
+    bonefly.style.left=(rc.left+30)+'px'; bonefly.style.top=(rc.top+34)+'px';
+    setTimeout(()=>bonefly.style.opacity='0', 560);
+  });
+}
+
+// ---- live Chromium screenshot in the center ----
+const shot=$('#shot'), noshot=$('#noshot');
+function refreshShot(active){
+  if(!active){ return; }
+  const img=new Image();
+  img.onload=()=>{ shot.src=img.src; noshot.style.display='none'; };
+  img.onerror=()=>{ noshot.style.display='flex'; };
+  img.src='/api/browser/shot?t='+Date.now();
+}
+
+function render(chain){
+  const cards=$('#cards'), tk=$('#ticker');
+  const active = !!(chain && chain.goal);
+  document.body.classList.toggle('active', active);
+  if(!active){
+    tk.classList.add('hidden'); cards.innerHTML=''; lastSig=""; dog.style.opacity=0; parkDog();
+    noshot.style.display='flex'; shot.removeAttribute('src');
+    return;
+  }
+  tk.classList.remove('hidden');
+  $('#goal').textContent = chain.goal;
+  $('#chips').innerHTML = chipHTML(chain);
+  $('#chromeurl').textContent = (chain.hops||[]).slice(-1)[0]?.source ? hostOf((chain.hops||[]).slice(-1)[0].source) : (hostOf(chain.url||'')||'browsing…');
+  $('#t-hops').textContent = (chain.hops||[]).filter(h=>h.state==='done').length;
+  $('#t-time').textContent = (chain.elapsed||0).toFixed(1);
+  $('#t-model').innerHTML = chain.status==='confirmed'?'🦴 locked in':chain.status==='done'?'✅ solved':chain.status==='failed'?'… handed to the dog':'🐕 working…';
+
+  // rebuild only on meaningful changes (hop state/answer/source), NOT on every trace tick (avoids flicker);
+  // the per-hop trace is still carried into each card at rebuild time and is complete once solved.
+  const skel = (chain.hops||[]).map(h=>[h.i,h.state,h.answer,h.source]);
+  const sig = JSON.stringify(skel)+chain.status+chain.final+JSON.stringify(chain.skeptic||0);
+  if(sig===lastSig){ placeDog(chain); return; }
+  lastSig = sig;
+
+  cards.innerHTML='';
+  const nodes=[];
+  (chain.hops||[]).forEach((h,idx)=> nodes.push(nodeCard('hop', idx, h)));
+  if((chain.status==='done'||chain.status==='confirmed') && chain.final){
+    nodes.push(nodeCard('final', (chain.hops||[]).length, {answer:chain.final,
+      source:(chain.hops&&chain.hops.length?chain.hops[chain.hops.length-1].source:''),
+      favicon:(chain.hops&&chain.hops.length?chain.hops[chain.hops.length-1].favicon:''),
+      trace: chain.trace,              // the full run trace under the answer card
+      skeptic: chain.skeptic}));
+  }
+  nodes.forEach(n=>cards.appendChild(n));
+  // stagger the reveal so the eye can follow the chain assembling; dog sniffs each as it lands
+  nodes.forEach((n,i)=> setTimeout(()=>{
+    n.classList.add('show');
+    n.scrollIntoView({behavior:'smooth',block:'nearest'});
+    placeDog(chain);
+  }, 150*i+60));
+  setTimeout(()=>placeDog(chain), 150*nodes.length+260);
+}
+
+function renderGiant(g){
+  let el=$('#giant');
+  if(!g){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('aside'); el.id='giant'; $('#cards').prepend(el); }
+  el.className = g.state==='done' ? '' : 'thinking';
+  el.innerHTML = `<div class="who">🦣 The Giant (racing)</div>
+    <div class="mdl">${g.model||'big model'}</div>
+    <div class="tag">🪨 from memory · no internet · no sources</div>
+    <div class="ga">${g.state==='done'?(g.answer||'—'):''}</div>
+    <div class="meta"><span>⏱️ ${(g.elapsed||0).toFixed(1)}s</span><span>❓ unverifiable</span></div>`;
+}
+
+let shotTimer=null;
+async function poll(){
+  try{ const r=await fetch('/api/brain',{cache:'no-store'}); const j=await r.json();
+       const chain = j.stale ? null : j.chain;
+       render(chain); renderGiant(j.stale ? null : j.giant);
+       refreshShot(!!(chain && chain.goal));
+  }catch(e){ /* dashboard not up yet */ }
+}
+setInterval(poll, 600); poll();
+// the screenshot refreshes a bit faster than the chain poll for a smoother live view
+shotTimer=setInterval(()=>{ if(document.body.classList.contains('active')) refreshShot(true); }, 900);
+
+// ---- search: both the centered idle bar and the persistent bottom Find pill hit /api/find ----
+const ft=$('#findtoast');
+function toast(msg){ ft.textContent=msg; ft.style.display='block';
+  clearTimeout(window.__tt); window.__tt=setTimeout(()=>ft.style.display='none', 3800); }
+async function fire(q){
+  q=(q||'').trim(); if(!q) return;
+  lastSig="";
+  try{
+    const r=await fetch('/api/find',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
+    const j=await r.json();
+    toast(j.ok ? `🐕 ${j.mode||'on it'} — watch the board` : `⚠️ ${j.error||'could not start'}`);
+  }catch(err){ toast('⚠️ dashboard not reachable'); }
+}
+// centered idle search (with the bone throw)
+$('#centerform').addEventListener('submit', e=>{
+  e.preventDefault(); const q=$('#centerinput').value.trim(); if(!q) return;
+  throwBone(); $('#centerinput').value=''; fire(q);
+});
+// bottom Find pill
+const fb=$('#findbtn'), ff=$('#findform'), fi=$('#findinput');
+fb.onclick=()=>{ fb.classList.add('hidden'); ff.classList.remove('hidden'); fi.focus(); };
+fi.addEventListener('keydown', e=>{ if(e.key==='Escape'){ ff.classList.add('hidden'); fb.classList.remove('hidden'); } });
+ff.onsubmit=async (e)=>{
+  e.preventDefault(); const q=fi.value.trim(); if(!q) return;
+  ff.classList.add('hidden'); fb.classList.remove('hidden'); fi.value='';
+  fire(q);
+};
+// click a card to expand its thought/action/links; let the source link navigate
+$('#cards').addEventListener('click', e=>{
+  if(e.target.closest('a')) return;            // a link click navigates, doesn't toggle
+  const card=e.target.closest('.card'); if(!card) return;
+  card.classList.toggle('expanded');
+});
+window.addEventListener('resize', ()=>{ if(window.__lastChain) placeDog(window.__lastChain); });
+</script>
+</body>
+</html>

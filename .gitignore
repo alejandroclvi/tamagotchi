@@ -1,0 +1,29 @@
+# secrets & local config
+.env
+*.local
+
+# runtime state the hound streams (screenshots, current run, saved files)
+state/
+logs/
+
+# eval outputs
+eval/results/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.uv/
+uv.lock
+
+# playwright browsers download cache (if ever placed locally)
+.cache/
+
+# os / editor
+.DS_Store
+*.swp
+*.bak
+.idea/
+.vscode/

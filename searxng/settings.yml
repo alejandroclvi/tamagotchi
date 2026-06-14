@@ -1,0 +1,13 @@
+# Minimal SearXNG config for Tamagotchi. The only things that matter: JSON format is enabled
+# (so the hound can read results programmatically) and the rate limiter is off (it's local).
+# Change secret_key to any random string for your own instance.
+use_default_settings: true
+server:
+  secret_key: "change-me-to-any-random-string"
+  limiter: false
+  image_proxy: false
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
