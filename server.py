@@ -120,6 +120,7 @@ def find_it(f: FindIn):
         return JSONResponse({"ok": True, "mode": "handed to the hound"})
     env = dict(os.environ)
     env.setdefault("TAMA_BROWSER_MODEL", "llama3.2:3b")
+    env.setdefault("TAMA_SHOW", "1")   # watchable mode: the browser visibly performs each search/open
     try:
         subprocess.Popen([sys.executable, HOUND, "--task", q, "--pack"],
                          cwd=ROOT, env=env, stdout=subprocess.DEVNULL,

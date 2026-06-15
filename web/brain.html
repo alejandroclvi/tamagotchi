@@ -393,7 +393,7 @@ async function poll(){
 }
 setInterval(poll, 600); poll();
 // the screenshot refreshes a bit faster than the chain poll for a smoother live view
-shotTimer=setInterval(()=>{ if(document.body.classList.contains('active')) refreshShot(true); }, 900);
+shotTimer=setInterval(()=>{ if(document.body.classList.contains('active')) refreshShot(true); }, 450);
 
 // ---- search: both the centered idle bar and the persistent bottom Find pill hit /api/find ----
 const ft=$('#findtoast');

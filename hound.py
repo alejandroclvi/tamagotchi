@@ -36,6 +36,13 @@ MIND_MODEL = os.environ.get("TAMA_BROWSER_MIND_MODEL", "deepseek-r1:7b")
 # (and `ollama pull deepseek-r1:7b`) to add the background reasoner.
 MIND_ON = os.environ.get("TAMA_BROWSER_MIND", "0") == "1"
 
+# WATCHABLE MODE: drive the VISIBLE browser through each search + page-open and refresh the screenshot
+# after every action, so /brain's live screen tracks what the pack is actually doing (no lag). Off for
+# the benchmark (speed); the Glass Brain server turns it on. See stream()/web_search/_read_page.
+SHOW = os.environ.get("TAMA_SHOW", "0") == "1"
+_LIVE_PAGE = None   # the active Playwright page, set in run() so deep search helpers can stream the view
+_LIVE_SH = None     # the active Shared state, ditto
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 BDIR = os.path.join(HERE, "state", "browser")
 STATE_F = os.path.join(BDIR, "current.json")
@@ -153,6 +160,16 @@ def web_search(query, n=SEARCH_N):
     {title,url,content} dicts (content = the result snippet, which often already holds the answer).
     Empty list on any failure → callers fall back to wiki_top."""
     import urllib.parse
+    # WATCHABLE: send the visible browser to the real search-results page so you SEE the search happen
+    # (the answer data still comes from the JSON API below — this is purely the live view).
+    if SHOW and _LIVE_PAGE is not None:
+        try:
+            if not _LIVE_PAGE.is_closed():
+                _LIVE_PAGE.goto(SEARCH_URL + "?q=" + urllib.parse.quote(query.strip()),
+                                wait_until="domcontentloaded", timeout=12000)
+                stream(_LIVE_PAGE)
+        except Exception:
+            pass
     try:
         u = SEARCH_URL + "?format=json&q=" + urllib.parse.quote(query.strip())
         req = urllib.request.Request(u, headers={"User-Agent": "tama-dog-fetcher/0.1"})
@@ -794,6 +811,7 @@ def _read_page(page, url, visited):
             page.wait_for_load_state("networkidle", timeout=6000)
         except Exception:
             pass
+        stream(page)                                   # show the page the moment it opens (live view)
         return page.evaluate(BODYTEXT_JS) or ""
     except Exception:
         return ""
@@ -956,6 +974,7 @@ def skeptic_check(page, goal, answer, visited):
                 page.wait_for_load_state("networkidle", timeout=6000)
             except Exception:
                 pass
+            stream(page)                               # show the Skeptic's page as it double-checks
             text = page.evaluate(BODYTEXT_JS) or ""
         if not text:
             return {"by": "Skeptic", "state": "done", "verdict": "unchecked",
@@ -1025,6 +1044,7 @@ def find_info(page, sh, query, visited):
                     page.wait_for_load_state("networkidle", timeout=3000 if full else 6000)
                 except Exception:
                     pass
+            stream(page)                               # show each opened page live as the dog reads it
             return page.evaluate(FULLTEXT_JS if full else BODYTEXT_JS) or ""
         except Exception:
             return ""
@@ -1538,6 +1558,7 @@ def find_page(page, sh, query, visited):
                 page.wait_for_load_state("networkidle", timeout=6000)
             except Exception:
                 pass
+            stream(page)                               # show each candidate page as it's checked
             text = page.evaluate(BODYTEXT_JS) or ""
         except Exception:
             text = ""
@@ -1565,6 +1586,7 @@ def find_page(page, sh, query, visited):
         r, why = best_named
         try:
             page.goto(r["url"], wait_until="domcontentloaded", timeout=30000)
+            stream(page)
         except Exception:
             pass
         fs["last_url"] = r["url"]
@@ -1582,6 +1604,7 @@ def find_page(page, sh, query, visited):
     if best:
         try:
             page.goto(best["url"], wait_until="domcontentloaded", timeout=30000)
+            stream(page)
         except Exception:
             pass
         fs["last_url"] = best["url"]
@@ -1715,6 +1738,7 @@ def find_directed(page, sh, query, visited):
             except Exception:
                 pass
         page.wait_for_timeout(900)                    # let JS paint (accordions, SPA content)
+        stream(page)                                  # show the directed page live
         t = page.evaluate(FULLTEXT_JS) or ""
         if len(t) < 200:                              # thin / lazy-loaded → scroll + retry once
             try:
@@ -2179,6 +2203,19 @@ def snap_shot(page):
         print(f"  screenshot failed: {e}", flush=True)
 
 
+def stream(page):
+    """Refresh the LIVE view — screenshot + board state — so /brain's screen tracks each action in real
+    time instead of lagging the reasoning. No-op unless this is a watchable run (TAMA_SHOW=1)."""
+    if not SHOW or _LIVE_SH is None or page is None:
+        return
+    try:
+        if not page.is_closed():
+            snap_shot(page)
+            write_state(_LIVE_SH, url=page.url)
+    except Exception:
+        pass
+
+
 # ---- the subconscious: a separate thread that reasons and posts course-corrections ----
 def subconscious_loop(sh):
     while True:
@@ -2549,6 +2586,8 @@ def run(task, start_url, max_steps, headless):
             args=["--new-window", "--window-position=80,80", "--window-size=1280,900",
                   "--disable-features=CalculateNativeWinOcclusion"])
         page = browser.new_page(no_viewport=True)
+        global _LIVE_PAGE, _LIVE_SH
+        _LIVE_PAGE, _LIVE_SH = page, sh           # let deep search helpers stream to the live view
         try:
             page.add_init_script(PET_INIT_BODY)   # the pet rides along on every page
         except Exception:
