@@ -15,7 +15,7 @@ You (the human) can also drop a nudge in at any time — it reaches the dog the 
 Everything streams to state/browser/current.json + a live screenshot, so the dashboard shows the
 dog's screen AND the subconscious's thoughts. Run isolated (Playwright only):
 
-    uv run --with playwright==1.55.0 python subagents/simple_browser.py --task "..."
+    uv run python hound.py --task "..."
 
 Final line (parsed by browse_web): BROWSER_RESULT:{"ok": true, "result": "...", "steps": 5}
 """
@@ -30,9 +30,11 @@ import urllib.parse
 import urllib.request
 
 OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
-DOG_MODEL = os.environ.get("TAMA_BROWSER_MODEL", "llama3.1:8b")
+DOG_MODEL = os.environ.get("TAMA_BROWSER_MODEL", "llama3.2:3b")   # the 2 GB hero — works with nothing else pulled
 MIND_MODEL = os.environ.get("TAMA_BROWSER_MIND_MODEL", "deepseek-r1:7b")
-MIND_ON = os.environ.get("TAMA_BROWSER_MIND", "1") == "1"
+# Subconscious OFF by default so a fresh install needs ONLY the 2 GB model. Set TAMA_BROWSER_MIND=1
+# (and `ollama pull deepseek-r1:7b`) to add the background reasoner.
+MIND_ON = os.environ.get("TAMA_BROWSER_MIND", "0") == "1"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BDIR = os.path.join(HERE, "state", "browser")
@@ -2664,7 +2666,8 @@ def main():
     # stuck on Special:Search listing pages. With no page, its only move is the real `search` action.
     ap.add_argument("--start-url", default=os.environ.get("TAMA_BROWSER_START_URL", "about:blank"))
     ap.add_argument("--max-steps", type=int, default=int(os.environ.get("TAMA_BROWSER_MAX_STEPS", "12")))
-    ap.add_argument("--headless", action="store_true")
+    ap.add_argument("--headless", action="store_true",
+                    default=os.environ.get("TAMA_BROWSER_HEADLESS", "0") == "1")
     ap.add_argument("--race", action="store_true", help="Race the Giant: a bigger model answers from memory")
     ap.add_argument("--pack", action="store_true", help="The Pack: a Skeptic double-checks & self-heals the answer")
     args = ap.parse_args()

@@ -1,13 +1,13 @@
 """Run the browsing eval against the dog-fetcher harness and print a scoreboard.
 
-Each task spawns simple_browser.py as an isolated subprocess (headless, IDLE_MAX=0 so it runs ONE
+Each task spawns hound.py as an isolated subprocess (headless, IDLE_MAX=0 so it runs ONE
 mission and exits), parses the BROWSER_RESULT line, and grades it with eval/grade.py.
 
   # baseline: smallest model, no subconscious, on the current harness
-  uv run --with playwright==1.55.0 python eval/run_eval.py --model llama3.2:3b
+  uv run python eval/run_eval.py --model llama3.2:3b
 
-  uv run --with playwright==1.55.0 python eval/run_eval.py --model llama3.1:8b --mind   # 8B + subconscious
-  uv run --with playwright==1.55.0 python eval/run_eval.py --only eiffel-year,python-latest --steps 8
+  uv run python eval/run_eval.py --model llama3.1:8b --mind   # 8B + subconscious
+  uv run python eval/run_eval.py --only eiffel-year,python-latest --steps 8
 
 Writes a timestamped JSON to eval/results/ and prints per-task PASS/FAIL + tier breakdown.
 """
