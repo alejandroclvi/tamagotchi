@@ -34,7 +34,7 @@ DOG_MODEL = os.environ.get("TAMA_BROWSER_MODEL", "llama3.1:8b")
 MIND_MODEL = os.environ.get("TAMA_BROWSER_MIND_MODEL", "deepseek-r1:7b")
 MIND_ON = os.environ.get("TAMA_BROWSER_MIND", "1") == "1"
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
 BDIR = os.path.join(HERE, "state", "browser")
 STATE_F = os.path.join(BDIR, "current.json")
 REPLY_F = os.path.join(BDIR, "reply.json")
