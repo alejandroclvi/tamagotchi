@@ -454,6 +454,29 @@ def _vote(plans):
     return None
 
 
+_GUARD_GENERIC = {"what", "which", "who", "when", "where", "how", "why", "the", "and", "for",
+                  "find", "give", "tell", "show", "list", "name", "current"}
+
+
+def _goal_keyterms(goal):
+    """The DISTINCTIVE identifiers of a question — numbers + proper nouns. Used to catch a planner that
+    ECHOES a few-shot example instead of decomposing THIS question (e.g. a '2014 Winter Olympics' plan
+    for a '2018 World Cup' goal): such a plan shares none of the goal's distinctive terms."""
+    nums = re.findall(r"\d{2,}", goal or "")
+    props = [w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", goal or "")]
+    return (set(nums) | set(props)) - _GUARD_GENERIC
+
+
+def _plan_relevant(goal, steps):
+    """A decomposition must be ABOUT the question: at least one of the goal's distinctive terms must
+    appear in the plan. Rejects hallucinated/copied plans (the worst multi-hop failure mode)."""
+    keys = _goal_keyterms(goal)
+    if not keys:
+        return True                               # nothing distinctive to check → don't second-guess
+    txt = " ".join(steps).lower()
+    return any(k in txt for k in keys)
+
+
 def decompose(goal):
     """Question → a chain of sub-questions (list[str]), or None if single-hop / parse fails.
 
@@ -481,7 +504,8 @@ def decompose(goal):
                                              timeout=60, temperature=temp))
         except Exception:
             steps = None
-        if steps and _plan_valid(steps) and not (want_multi and len(steps) < 2):
+        if (steps and _plan_valid(steps) and not (want_multi and len(steps) < 2)
+                and _plan_relevant(goal, steps)):     # reject a plan that echoes a different question
             valid.append(steps)
             if len(valid) >= 3:               # enough to vote with confidence — stop sampling
                 break
@@ -492,7 +516,8 @@ def decompose(goal):
     try:
         steps = _parse_steps(ollama_chat(DECOMPOSE_MODEL, msgs, as_json=False, num_predict=1500,
                                          timeout=150, temperature=0))
-        if steps and _plan_valid(steps) and not (want_multi and len(steps) < 2):
+        if (steps and _plan_valid(steps) and not (want_multi and len(steps) < 2)
+                and _plan_relevant(goal, steps)):
             return steps
     except Exception:
         pass
@@ -1000,6 +1025,21 @@ def skeptic_check(page, goal, answer, visited):
         return {"by": "Skeptic", "state": "done", "verdict": "unchecked", "note": f"({e.__class__.__name__})"}
 
 
+# Well-known names that collide with a similarly-named site. Bias the hunt toward the CANONICAL domain
+# so "Hacker News" resolves to news.ycombinator.com, not thehackernews.com. Extend as collisions surface.
+_CANONICAL = {"hacker news": "news.ycombinator.com", "hackernews": "news.ycombinator.com",
+              " hn ": "news.ycombinator.com", "show hn": "news.ycombinator.com",
+              "ask hn": "news.ycombinator.com", "y combinator": "ycombinator.com"}
+
+
+def _canonical_domain(query):
+    q = f" {(query or '').lower()} "
+    for alias, dom in _CANONICAL.items():
+        if alias in q:
+            return dom
+    return ""
+
+
 def find_info(page, sh, query, visited):
     """THE DOG FINDS STUFF on the internet, backed by a local LLM. Strategy, narrated live to the board:
       1) Is it ALREADY on this page? (the insight — maybe we don't need to search at all)
@@ -1070,6 +1110,11 @@ def find_info(page, sh, query, visited):
     s = add("Search the web 🔍", "Scout")
     update_pet(page, f"searching the web for “{query[:30]}”… 🐾", None)
     results = web_search(query)
+    canon = _canonical_domain(query)              # known-collision site (e.g. Hacker News → ycombinator)
+    if canon and results:                         # float canonical-domain hits to the top, before extraction
+        cres = [r for r in results if canon in _host(r["url"])]
+        if cres:
+            results = cres + [r for r in results if r not in cres]
     snip = ""
     if results:
         blob = "\n".join(f"- {r['title']}: {r['content']}" for r in results if r["content"])
@@ -1096,8 +1141,12 @@ def find_info(page, sh, query, visited):
     if results and not wants_url(query):
         terms = _entity_terms(query)
         ranked = sorted(results, key=lambda r: _authority_score(r["url"], terms), reverse=True)
+        if canon:                                  # a known canonical source is authoritative by definition
+            cpref = [r for r in ranked if canon in _host(r["url"])]
+            ranked = cpref + [r for r in ranked if r not in cpref] if cpref else ranked
         top = ranked[0]
-        if _norm(top["url"]) not in visited and _authority_score(top["url"], terms) > 0:
+        _force = bool(canon and canon in _host(top["url"]))   # always deep-read the canonical page
+        if _norm(top["url"]) not in visited and (_force or _authority_score(top["url"], terms) > 0):
             url = top["url"]
             s2 = add(f"Read the source: {domain(url)} 📖", "Reader")
             s2.update({"source": url, "favicon": _favicon(url)})
@@ -1598,7 +1647,7 @@ def find_page(page, sh, query, visited):
 
     # nothing matched the NAME — be HONEST rather than forcing a wrong company onto you
     extra = (" matching “" + "; ".join(constraints) + "”") if constraints else ""
-    closest = f" Closest payments site was {domain(best['url'])}, but the name doesn’t match." if best else ""
+    closest = f" Closest match was {domain(best['url'])}, but the name doesn’t line up." if best else ""
     present = (f"I couldn’t confidently find the official page for “{query}”{extra}.{closest} "
                "There may not be one — want me to try a different name or spelling?")
     if best:

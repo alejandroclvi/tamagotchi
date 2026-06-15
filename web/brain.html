@@ -157,6 +157,21 @@
   #findinput::placeholder{ color:#6f7b86; }
   #findform button{ background:var(--yarn); color:#fff; font-weight:800; border:none; border-radius:999px;
     padding:9px 18px; cursor:pointer; font-size:14px; }
+  /* NUDGE bar — talk to / steer / stop the dog from the dashboard (mirrors the in-page pet pills) */
+  #nudgebar{ position:fixed; bottom:66px; left:50%; transform:translateX(-50%); z-index:11;
+    display:flex; gap:8px; align-items:center; }
+  #nudgebar.hidden{ display:none; }
+  #nudgeform{ display:flex; gap:8px; align-items:center; background:#1c160f; border:1px solid var(--gold);
+    border-radius:999px; padding:6px 6px 6px 14px; box-shadow:0 8px 28px rgba(0,0,0,.6); }
+  #nudgeform .dogtag{ font-size:16px; }
+  #nudgeinput{ width:380px; max-width:60vw; background:transparent; border:none; outline:none;
+    color:#e8e2d4; font-size:15px; }
+  #nudgeinput::placeholder{ color:#9a8c6a; }
+  #nudgeform button{ background:var(--gold); color:#10151c; font-weight:800; border:none;
+    border-radius:999px; padding:8px 16px; cursor:pointer; font-size:14px; }
+  #stopbtn{ background:#3a1414; color:#ffb4b4; border:1px solid #7a2a2a; font-weight:700;
+    border-radius:999px; padding:9px 16px; cursor:pointer; font-size:14px; }
+  #stopbtn:hover{ filter:brightness(1.15); }
   #findtoast{ position:fixed; bottom:74px; left:50%; transform:translateX(-50%); z-index:11; display:none;
     background:#0e2b16; color:#9af0b4; padding:8px 15px; border-radius:9px; font-size:13px; font-weight:600;
     box-shadow:0 6px 18px rgba(0,0,0,.5); }
@@ -215,6 +230,14 @@
 <div id="bonefly">🦴</div>
 
 <div id="findtoast"></div>
+<div id="nudgebar" class="hidden">
+  <form id="nudgeform">
+    <span class="dogtag">🐕</span>
+    <input id="nudgeinput" placeholder="talk to the dog — e.g. “no, the USA one” · “check Wikipedia” · “keep going”" autocomplete="off"/>
+    <button type="submit">Nudge 🐾</button>
+  </form>
+  <button id="stopbtn" title="call the dog off">✋ Stop</button>
+</div>
 <div id="findbar">
   <button id="findbtn">🔍 Find</button>
   <form id="findform" class="hidden">
@@ -227,9 +250,16 @@
 const $ = s => document.querySelector(s);
 let lastSig = "";
 
+function modelSize(m){ m=(m||'').toLowerCase();
+  if(m.includes(':1b')) return '~1.3 GB';
+  if(m.includes(':3b')||m.includes('3.2:3')) return '~2 GB';
+  if(m.includes(':7b')||m.includes(':8b')) return '~4.7 GB';
+  if(m.includes(':13b')||m.includes(':14b')) return '~8 GB';
+  return ''; }
 function chipHTML(chain){
+  const sz=modelSize(chain.model);
   return `<span class="chip">🧠 ${chain.model||'local'}</span>
-          <span class="chip">~2&nbsp;GB</span>
+          ${sz?`<span class="chip">${sz}</span>`:''}
           <span class="chip free">$0 · offline · no API key</span>`;
 }
 
@@ -389,6 +419,8 @@ async function poll(){
        const chain = j.stale ? null : j.chain;
        render(chain); renderGiant(j.stale ? null : j.giant);
        refreshShot(!!(chain && chain.goal));
+       const nb=document.getElementById('nudgebar');     // show the nudge bar whenever a dog session is live
+       if(nb) nb.classList.toggle('hidden', !(chain && chain.goal));
   }catch(e){ /* dashboard not up yet */ }
 }
 setInterval(poll, 600); poll();
@@ -422,6 +454,21 @@ ff.onsubmit=async (e)=>{
   ff.classList.add('hidden'); fb.classList.remove('hidden'); fi.value='';
   fire(q);
 };
+// ---- interact with the dog FROM THE DASHBOARD: nudge / talk / stop (POST /api/browser/nudge) ----
+const nform=$('#nudgeform'), ninput=$('#nudgeinput'), stopb=$('#stopbtn');
+async function nudge(payload){
+  try{ const r=await fetch('/api/browser/nudge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+       return (await r.json()).ok; }
+  catch(e){ return false; }
+}
+nform.addEventListener('submit', async e=>{
+  e.preventDefault(); const g=ninput.value.trim(); if(!g) return;
+  ninput.value=''; const ok=await nudge({guidance:g});
+  toast(ok ? '🐾 told the dog — watch the board' : '⚠️ no live dog to nudge');
+});
+stopb.onclick=async ()=>{ const ok=await nudge({decision:'stop'}); toast(ok ? '✋ calling the dog off…' : '⚠️ no live dog'); };
+$('#dog').addEventListener('click', ()=>{ if(!document.getElementById('nudgebar').classList.contains('hidden')) ninput.focus(); });
+
 // click a card to expand its thought/action/links; let the source link navigate
 $('#cards').addEventListener('click', e=>{
   if(e.target.closest('a')) return;            // a link click navigates, doesn't toggle
