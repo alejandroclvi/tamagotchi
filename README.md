@@ -11,8 +11,7 @@ pages, refuses to make things up — and you **watch it work** on a live detecti
 On its own [benchmark](eval/), the smallest model (llama3.2:3b, **2 GB**) **beats Llama-3.1-8B —
 a model 2.3× its size — at ~3× the speed.**
 
-<!-- TODO: drop the demo GIF here once recorded -->
-<!-- ![Tamagotchi sniffing out a multi-hop answer](docs/demo.gif) -->
+<img src="docs/demo.gif" alt="Tamagotchi researching the open web for $0 — no API key, no bill" width="340">
 
 `watch the hound · race the giant · 41-task benchmark · 100% local`
 
